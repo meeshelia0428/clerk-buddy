@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+:root {
+  --brand-navy: #0f2544;
+  --brand-navy-dark: #09172c;
+}
+
+body {
+  background-color: #f4f6f9;
+  color: #0f172a;
+}
