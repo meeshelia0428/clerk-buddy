@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Radio, Search, MapPin, Clock, RefreshCw } from "lucide-react";
-import { supabase } from "../../lib/supabase";
+import { supabase } from "../lib/supabase";
 
 type CallStatus =
   | "Scheduled"
