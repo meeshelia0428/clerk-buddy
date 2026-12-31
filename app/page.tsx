@@ -20,7 +20,7 @@ type EventRow = {
   scheduled_time: string | null;
   call_status: CallStatus;
   updated_at: string;
-  divisions: { name: string } | { name: string }[] | null;
+  division_id: string | null;
   locations: { name: string } | { name: string }[] | null;
 };
 
@@ -79,7 +79,7 @@ export default function ClerkBuddyDashboard() {
           scheduled_time,
           call_status,
           updated_at,
-          divisions(name),
+          division_id,
           locations(name)
         `
         )
@@ -116,7 +116,7 @@ export default function ClerkBuddyDashboard() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return events.filter((ev) => {
-      const divName = getRelationName(ev.divisions).toLowerCase();
+      const divName = (ev.division_id ?? "").toLowerCase();
       const locName = getRelationName(ev.locations).toLowerCase();
       const matchesGender =
         genderFilter === "All" || ev.gender === genderFilter;
@@ -329,7 +329,7 @@ function EventSection({
               </div>
 
               <div className="mt-2 text-sm text-slate-700">
-                {getRelationName(ev.divisions)}
+                {ev.division_id ?? "TBD"}
                 {ev.gender ? ` • ${ev.gender}` : ""}
               </div>
 
