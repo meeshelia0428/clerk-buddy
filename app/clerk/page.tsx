@@ -17,9 +17,12 @@ type CallStatus = (typeof CALL_STATUSES)[number];
 type EventRow = {
   id: string;
   event_number?: string | number | null;
+  event_name?: string | null;
   name?: string | null;
-  division?: string | null;
+  title?: string | null;
+  division_id?: string | number | null;
   call_status: string;
+  updated_at?: string | null;
 };
 
 export default function ClerkDashboardPage() {
@@ -81,12 +84,13 @@ export default function ClerkDashboardPage() {
     setMessage(null);
 
     const oldStatus = eventRow.call_status;
+    const now = new Date().toISOString();
 
     const { error: updateError } = await supabase
       .from("events")
       .update({
         call_status: nextStatus,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
       })
       .eq("id", eventRow.id);
 
@@ -117,7 +121,9 @@ export default function ClerkDashboardPage() {
 
     setEvents((prev) =>
       prev.map((item) =>
-        item.id === eventRow.id ? { ...item, call_status: nextStatus } : item
+        item.id === eventRow.id
+          ? { ...item, call_status: nextStatus, updated_at: now }
+          : item
       )
     );
   }
@@ -131,10 +137,11 @@ export default function ClerkDashboardPage() {
   const filtered = events.filter((ev) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
+    const label = ev.event_name ?? ev.name ?? ev.title ?? "";
     return (
       String(ev.event_number ?? "").toLowerCase().includes(q) ||
-      String(ev.name ?? "").toLowerCase().includes(q) ||
-      String(ev.division ?? "").toLowerCase().includes(q)
+      String(label).toLowerCase().includes(q) ||
+      String(ev.division_id ?? "").toLowerCase().includes(q)
     );
   });
 
@@ -189,10 +196,21 @@ export default function ClerkDashboardPage() {
           >
             <div>
               <div className="font-semibold">
-                Event #{ev.event_number ?? "—"} — {ev.name ?? "Untitled"}
+                Event #{ev.event_number ?? "—"} —{" "}
+                {ev.event_name ?? ev.name ?? ev.title ?? "Untitled"}
               </div>
               <div className="text-xs text-gray-600">
-                {ev.division ?? ""} · Current: {ev.call_status}
+                {ev.division_id ? `Division ${ev.division_id} · ` : ""}
+                Current: {ev.call_status}
+                {ev.updated_at
+                  ? ` · Updated ${new Date(ev.updated_at).toLocaleTimeString(
+                      [],
+                      {
+                        hour: "numeric",
+                        minute: "2-digit",
+                      }
+                    )}`
+                  : ""}
               </div>
             </div>
 
