@@ -163,17 +163,29 @@ export default function ClerkBuddyDashboard() {
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-200">
-              {meet ? `${meet.name}${meet.venue ? ` • ${meet.venue}` : ""}` : "Live Track Meet Clerking Board"}
+              {meet
+                ? `${meet.name}${meet.venue ? ` • ${meet.venue}` : ""}`
+                : "Live Track Meet Clerking Board"}
             </p>
           </div>
 
-          <button
-            onClick={loadBoard}
-            className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium text-white hover:bg-white/20"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <a
+              href="/login"
+              className="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+            >
+              Clerk Login
+            </a>
+            <button
+              onClick={loadBoard}
+              className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium text-white hover:bg-white/20"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </button>
+          </div>
         </div>
       </header>
 
