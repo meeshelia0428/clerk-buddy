@@ -350,4 +350,22 @@ function EventSection({
                 {ev.gender ? ` • ${ev.gender}` : ""}
               </div>
 
-              <div class
+              <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5" />
+                  {getRelationName(ev.locations)}
+                </span>
+                {ev.scheduled_time && (
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    {ev.scheduled_time}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
