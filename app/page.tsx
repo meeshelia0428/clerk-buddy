@@ -1,366 +1,139 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Radio, Search, MapPin, Clock, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Calendar, MapPin, ArrowRight, ShieldCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
-
-type CallStatus =
-  | "Scheduled"
-  | "First Call"
-  | "Second Call"
-  | "Final Call"
-  | "Completed";
-
-type EventRow = {
-  id: string;
-  meet_id: string;
-  event_number: string | null;
-  event_name: string;
-  gender: string | null;
-  scheduled_time: string | null;
-  call_status: CallStatus;
-  updated_at: string;
-  division_id: string | null;
-  locations: { name: string } | { name: string }[] | null;
-};
 
 type MeetRow = {
   id: string;
   name: string;
+  slug: string;
+  meet_date: string | null;
   venue: string | null;
 };
 
-function getRelationName(
-  rel: { name: string } | { name: string }[] | null
-): string {
-  if (!rel) return "TBD";
-  if (Array.isArray(rel)) return rel[0]?.name ?? "TBD";
-  return rel.name;
-}
-
-const STATUS_BADGE: Record<CallStatus, string> = {
-  "Final Call": "bg-red-600 text-white",
-  "Second Call": "bg-amber-500 text-slate-950",
-  "First Call": "bg-sky-600 text-white",
-  Scheduled: "bg-slate-200 text-slate-800",
-  Completed: "bg-emerald-700 text-white",
-};
-
-export default function ClerkBuddyDashboard() {
-  const [meet, setMeet] = useState<MeetRow | null>(null);
-  const [events, setEvents] = useState<EventRow[]>([]);
+export default function LandingPage() {
+  const [meets, setMeets] = useState<MeetRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [connected, setConnected] = useState(false);
-  const [search, setSearch] = useState("");
-  const [genderFilter, setGenderFilter] = useState("All");
-  const [lastUpdated, setLastUpdated] = useState<string>("—");
-
-  async function loadBoard() {
-    setLoading(true);
-    const { data: meetsData } = await supabase
-      .from("meets")
-      .select("id, name, venue")
-      .eq("is_active", true)
-      .limit(1);
-
-    const activeMeet = meetsData?.[0] ?? null;
-    setMeet(activeMeet);
-
-    if (activeMeet) {
-      const { data: eventsData } = await supabase
-        .from("events")
-        .select(
-          `
-          id,
-          meet_id,
-          event_number,
-          event_name,
-          gender,
-          scheduled_time,
-          call_status,
-          updated_at,
-          division_id,
-          locations(name)
-        `
-        )
-        .eq("meet_id", activeMeet.id)
-        .order("event_number", { ascending: true });
-
-      setEvents((eventsData as EventRow[]) ?? []);
-      setLastUpdated(new Date().toLocaleTimeString());
-    }
-    setLoading(false);
-  }
 
   useEffect(() => {
-    loadBoard();
+    async function loadMeets() {
+      const { data } = await supabase
+        .from("meets")
+        .select("id, name, slug, meet_date, venue")
+        .order("meet_date", { ascending: true });
 
-    const channel = supabase
-      .channel("clerk-buddy-events")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "events" },
-        () => {
-          loadBoard();
-        }
-      )
-      .subscribe((status) => {
-        setConnected(status === "SUBSCRIBED");
-      });
+      setMeets((data as MeetRow[]) ?? []);
+      setLoading(false);
+    }
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    loadMeets();
   }, []);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return events.filter((ev) => {
-      const divName = (ev.division_id ?? "").toLowerCase();
-      const locName = getRelationName(ev.locations).toLowerCase();
-      const matchesGender =
-        genderFilter === "All" || ev.gender === genderFilter;
-      const matchesQuery =
-        !q ||
-        ev.event_name.toLowerCase().includes(q) ||
-        (ev.event_number ?? "").toLowerCase().includes(q) ||
-        divName.includes(q) ||
-        locName.includes(q);
-      return matchesGender && matchesQuery;
-    });
-  }, [events, search, genderFilter]);
-
-  const counts = useMemo(() => {
-    const total = events.length;
-    const finalCall = events.filter((e) => e.call_status === "Final Call").length;
-    const staging = events.filter(
-      (e) => e.call_status === "First Call" || e.call_status === "Second Call"
-    ).length;
-    const scheduled = events.filter((e) => e.call_status === "Scheduled").length;
-    return { total, staging, finalCall, scheduled };
-  }, [events]);
-
-  const finalCalls = filtered.filter((e) => e.call_status === "Final Call");
-  const stagingCalls = filtered.filter(
-    (e) => e.call_status === "First Call" || e.call_status === "Second Call"
-  );
-  const upcomingCalls = filtered.filter((e) => e.call_status === "Scheduled");
-  const completedCalls = filtered.filter((e) => e.call_status === "Completed");
-
   return (
-    <div className="min-h-screen bg-[#f4f6f9]">
-      {/* Header */}
+    <div className="min-h-screen bg-[#f4f6f9] flex flex-col">
       <header className="bg-[#0f2544] text-white shadow">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl font-extrabold tracking-tight">
-                CLERK BUDDY
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-200 ring-1 ring-emerald-400/40">
-                <Radio className="h-3.5 w-3.5" />
-                {connected ? "LIVE" : "CONNECTING"}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-slate-200">
-              {meet
-                ? `${meet.name}${meet.venue ? ` • ${meet.venue}` : ""}`
-                : "Live Track Meet Clerking Board"}
-            </p>
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4">
+          <div className="flex items-center gap-3">
+            <img
+              src="/clerk-buddy-logo.png"
+              alt="Clerk Buddy Logo"
+              className="h-10 w-auto rounded bg-white p-1"
+            />
+            <span className="text-xl font-extrabold tracking-tight">
+              CLERK BUDDY
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <a
-              href="/login"
-              className="inline-flex items-center rounded-lg bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-            >
-              Clerk Login
-            </a>
-            <button
-              onClick={loadBoard}
-              className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium text-white hover:bg-white/20"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-              />
-              Refresh
-            </button>
-          </div>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Clerk Login
+          </Link>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-        {/* KPI Counters */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatCard label="Total Events" value={counts.total} accent="border-slate-300" />
-          <StatCard label="1st / 2nd Call" value={counts.staging} accent="border-amber-500" />
-          <StatCard label="Final Call" value={counts.finalCall} accent="border-red-600" />
-          <StatCard label="Scheduled" value={counts.scheduled} accent="border-[#0f2544]" />
-        </section>
-
-        {/* Search & Filters */}
-        <section className="flex flex-col gap-3 rounded-xl bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search event #, event name, division, or location..."
-              className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-[#0f2544] focus:outline-none"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {["All", "Girls", "Boys", "Mixed"].map((g) => (
-              <button
-                key={g}
-                onClick={() => setGenderFilter(g)}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-                  genderFilter === g
-                    ? "bg-[#0f2544] text-white"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                }`}
-              >
-                {g}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* Final Call Section */}
-        <EventSection
-          title="Final Call — Report Immediately"
-          items={finalCalls}
-          emptyText="No events in Final Call right now."
-          highlightRed
-        />
-
-        {/* Staging Section */}
-        <EventSection
-          title="Staging — First & Second Call"
-          items={stagingCalls}
-          emptyText="No events currently in staging."
-        />
-
-        {/* Upcoming Section */}
-        <EventSection
-          title="Scheduled / Upcoming"
-          items={upcomingCalls}
-          emptyText="No scheduled events match your filter."
-        />
-
-        {/* Completed Section */}
-        {completedCalls.length > 0 && (
-          <EventSection
-            title="Completed"
-            items={completedCalls}
-            emptyText=""
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+        <div className="text-center">
+          <img
+            src="/clerk-buddy-logo.png"
+            alt="Clerk Buddy - Track Meet Call Board"
+            className="mx-auto h-40 w-auto object-contain rounded-xl shadow-sm bg-white p-3"
           />
-        )}
-
-        <footer className="pt-2 text-center text-xs text-slate-500">
-          Last synced: {lastUpdated} • Event-level public board (no athlete PII)
-        </footer>
-      </main>
-    </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: number;
-  accent: string;
-}) {
-  return (
-    <div className={`rounded-xl border-l-4 bg-white p-4 shadow-sm ${accent}`}>
-      <div className="text-3xl font-bold text-[#0f2544]">{value}</div>
-      <div className="mt-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
-        {label}
-      </div>
-    </div>
-  );
-}
-
-function EventSection({
-  title,
-  items,
-  emptyText,
-  highlightRed = false,
-}: {
-  title: string;
-  items: EventRow[];
-  emptyText: string;
-  highlightRed?: boolean;
-}) {
-  return (
-    <section className="space-y-3">
-      <h2
-        className={`text-sm font-bold uppercase tracking-wider ${
-          highlightRed ? "text-red-700" : "text-[#0f2544]"
-        }`}
-      >
-        {title} ({items.length})
-      </h2>
-
-      {items.length === 0 ? (
-        emptyText ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
-            {emptyText}
-          </div>
-        ) : null
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((ev) => (
-            <div
-              key={ev.id}
-              className={`rounded-xl bg-white p-4 shadow-sm ring-1 ${
-                highlightRed ? "ring-red-300" : "ring-slate-200"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-xs font-semibold text-slate-500">
-                    {ev.event_number ? `Event #${ev.event_number}` : "Event"}
-                  </div>
-                  <div className="text-lg font-bold text-slate-900">
-                    {ev.event_name}
-                  </div>
-                </div>
-                <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
-                    STATUS_BADGE[ev.call_status]
-                  }`}
-                >
-                  {ev.call_status}
-                </span>
-              </div>
-
-              <div className="mt-2 text-sm text-slate-700">
-                {ev.division_id ?? "TBD"}
-                {ev.gender ? ` • ${ev.gender}` : ""}
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-3 text-xs text-slate-500">
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {getRelationName(ev.locations)}
-                </span>
-                {ev.scheduled_time && (
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5" />
-                    {ev.scheduled_time}
-                  </span>
-                )}
-              </div>
-            </div>
-          ))}
+          <h1 className="mt-6 text-3xl font-extrabold tracking-tight text-[#0f2544]">
+            Live Track Meet Call Board
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            Spectators, coaches, and athletes: select your meet below to view
+            real-time event calls.
+          </p>
         </div>
-      )}
-    </section>
+
+        <section className="mt-10">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Select a Meet ({meets.length})
+          </h2>
+
+          {loading ? (
+            <div className="mt-4 rounded-xl bg-white p-8 text-center text-sm text-slate-500 shadow-sm">
+              Loading meets...
+            </div>
+          ) : meets.length === 0 ? (
+            <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              No meets are currently listed.
+            </div>
+          ) : (
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {meets.map((meet) => (
+                <Link
+                  key={meet.id}
+                  href={`/meets/${meet.slug}`}
+                  className="group flex flex-col justify-between rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 transition hover:ring-[#0f2544] hover:shadow-md"
+                >
+                  <div>
+                    <h3 className="text-lg font-bold text-[#0f2544] group-hover:text-emerald-700">
+                      {meet.name}
+                    </h3>
+                    <div className="mt-2 flex flex-wrap gap-4 text-xs text-slate-500">
+                      {meet.meet_date && (
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {new Date(`${meet.meet_date}T00:00:00`).toLocaleDateString(
+                            undefined,
+                            { month: "short", day: "numeric", year: "numeric" }
+                          )}
+                        </span>
+                      )}
+                      {meet.venue && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5" />
+                          {meet.venue}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-emerald-700">
+                    View Live Board
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+
+      <footer className="py-6 text-center text-xs text-slate-500">
+        Are you a meet clerk?{" "}
+        <Link href="/login" className="font-semibold text-[#0f2544] underline">
+          Sign in here
+        </Link>{" "}
+        to manage your meet.
+      </footer>
+    </div>
   );
 }
